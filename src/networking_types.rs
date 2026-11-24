@@ -2074,6 +2074,24 @@ impl NetworkingMessage {
         }
     }
 
+    /// Mutable message payload, to fill after allocating a message.
+    ///
+    /// Useful if you want to write the data directly without allocating to an intermediate
+    /// buffer first.
+    /// 
+    /// Empty if the message has no buffer.
+    pub fn data_mut(&mut self) -> &mut [u8] {
+        unsafe {
+            if (*self.message).m_pData.is_null() {
+                return &mut [];
+            }
+            std::slice::from_raw_parts_mut(
+                (*self.message).m_pData as _,
+                (*self.message).m_cbSize as usize,
+            )
+        }
+    }
+
     pub fn copy_data_into_buffer(&mut self, data: &[u8]) -> Result<(), MessageError> {
         unsafe {
             if (*self.message).m_pData.is_null() {
