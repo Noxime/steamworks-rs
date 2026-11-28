@@ -290,15 +290,7 @@ pub struct GameRichPresenceJoinRequested {
 }
 
 impl_callback!(cb: GameRichPresenceJoinRequested_t => GameRichPresenceJoinRequested {
-    // Convert from &[i8] to &[u8] because c_char in C is signed.
-    // Technically, this C string does not have to be UTF-8, but I think for all realistic uses it will be.
-    let as_bytes = cb.m_rgchConnect.map(|c| c as u8);
-    let connect = CStr::from_bytes_until_nul(&as_bytes)
-        .expect("Connect string payload was not a valid C string");
-    let connect = connect
-        .to_str()
-        .expect("Connect string payload was not valid UTF-8")
-        .to_string();
+    let connect = connect_string(&cb.m_rgchConnect);
 
     let friend_steam_id = SteamId::from_raw(cb.m_steamIDFriend.m_steamid.m_unAll64Bits);
 
@@ -307,6 +299,15 @@ impl_callback!(cb: GameRichPresenceJoinRequested_t => GameRichPresenceJoinReques
         connect,
     }
 });
+
+/// Reads the connect string up to the first NUL, or the whole buffer if there is none.
+/// Steam does not guarantee UTF-8 here, so invalid bytes are replaced instead of panicking.
+fn connect_string(raw: &[c_char]) -> String {
+    // c_char is signed on most platforms, reinterpret it as bytes.
+    let bytes: Vec<u8> = raw.iter().map(|&c| c as u8).collect();
+    let len = bytes.iter().position(|&b| b == 0).unwrap_or(bytes.len());
+    String::from_utf8_lossy(&bytes[..len]).into_owned()
+}
 
 pub struct Friend {
     id: SteamId,
@@ -514,4 +515,19 @@ pub enum FriendState {
     Snooze,
     LookingToTrade,
     LookingToPlay,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn connect_string_without_nul_or_utf8() {
+        let mut raw = [b'a' as c_char; 256];
+        raw[0] = 0xFFu8 as c_char;
+        assert_eq!(connect_string(&raw), format!("\u{FFFD}{}", "a".repeat(255)));
+
+        raw[3] = 0;
+        assert_eq!(connect_string(&raw), "\u{FFFD}aa");
+    }
 }
