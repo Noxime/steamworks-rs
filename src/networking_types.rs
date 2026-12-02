@@ -2078,7 +2078,7 @@ impl NetworkingMessage {
     ///
     /// Useful if you want to write the data directly without allocating to an intermediate
     /// buffer first.
-    /// 
+    ///
     /// Empty if the message has no buffer.
     pub fn data_mut(&mut self) -> &mut [u8] {
         unsafe {
